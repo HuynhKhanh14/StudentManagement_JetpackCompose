@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions kiểm tra quyền
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Bảng người dùng (users): Cho phép đọc trước khi đăng nhập để kiểm tra tài khoản Firestore/Locked,
+    // và cho phép ghi khi đã có phiên FirebaseAuth (Admin quản lý user; Admin/Manager/Employee tự sửa hồ sơ cá nhân)
+    match /users/{userId} {
+      allow read: if true;
+      allow create, delete: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        request.auth.uid == userId ||
+        request.auth.token.email == resource.data.email ||
+        request.auth.token.email == 'admin@studentapp.com' ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatarUrl', 'name', 'age', 'phoneNumber', 'password', 'role', 'status'])
+      );
+    }
+
+    // Bảng sinh viên (students): Admin/Manager sửa toàn bộ, hỗ trợ cập nhật ảnh đại diện sinh viên
+    match /students/{studentId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Bảng chứng chỉ (certificates)
+    match /certificates/{certId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Bảng lịch sử đăng nhập (login_history)
+    match /login_history/{historyId} {
+      allow read, create: if isAuthenticated();
+    }
+  }
+}
